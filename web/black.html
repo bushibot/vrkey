@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>black</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+ html,body{margin:0;height:100%;background:#000;overflow:hidden}
+ #d{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:26px;height:26px;border-radius:50%;background:#fff}
+ #t{position:fixed;left:50%;bottom:8%;transform:translateX(-50%);
+    color:#fff;font:600 20px system-ui;opacity:.55;text-align:center}
+</style></head><body>
+<div id="d"></div>
+<div id="t">pure #000 — if the room shows through,<br>black really is transparent</div>
+<script>
+ // tap removes the caption too, leaving one white dot on absolute black
+ document.body.onclick = () => { const t = document.getElementById('t');
+   if (t) t.remove(); };
+</script></body></html>
