@@ -1465,5 +1465,14 @@ if ('serviceWorker' in navigator) {
   report('sw', { state: 'unsupported' });
 }
 
+/* show which build the device is actually running: with no cache-first
+   service worker this should always match the server, and if it ever does
+   not, that is the bug */
+fetch('/version.json', { cache: 'no-store' })
+  .then(r => r.json())
+  .then(v => { const el = $('ver');
+    if (el) el.textContent = v.commit + (v.dirty ? '+' : '') + ' \u00b7 ' + v.built; })
+  .catch(() => {});
+
 if (localStorage.getItem('vrkey:pin')) pinShow(false);
 ls(''); probe();

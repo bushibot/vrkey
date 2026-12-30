@@ -1,2 +1,3 @@
 nginx.conf.bak
 __pycache__/
+web/version.json
