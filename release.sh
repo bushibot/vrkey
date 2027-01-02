@@ -59,39 +59,21 @@ try:
     print(f"Release exists: {release['html_url']}")
 except urllib.error.HTTPError:
     # Create release
-    url = "https://api.github.com/repos/bushibot/vrkey/releases"
-data = json.dumps({
-    "tag_name": "v$VERSION",
-    "name": "vrkey $VERSION",
-    "body": "Build with all fixes"
-}).encode()
-
-req = urllib.request.Request(url, data=data, method='POST')
-req.add_header('Authorization', f'Bearer {token}')
-req.add_header('Content-Type', 'application/json')
-
-resp = urllib.request.urlopen(req)
-release = json.loads(resp.read())
-upload_url = release['upload_url'].replace('{?name,label}', '')
-print(f"Release: {release['html_url']}")
-
-# Delete existing APK if present
-url = f"{upload_url}?name=vrkey.apk"
-req = urllib.request.Request(url)
-req.add_header('Authorization', f'Bearer {token}')
-
-try:
-    resp = urllib.request.urlopen(req)
-    asset = json.loads(resp.read())
-    asset_id = asset['id']
-    print(f"Deleting existing APK {asset_id}...")
+    data = json.dumps({
+        "tag_name": "v$VERSION",
+        "name": "vrkey $VERSION",
+        "body": "Build with all fixes"
+    }).encode()
     
-    url = f"https://api.github.com/repos/bushibot/vrkey/releases/assets/{asset_id}"
-    req = urllib.request.Request(url, method='DELETE')
+    req = urllib.request.Request(url, data=data, method='POST')
     req.add_header('Authorization', f'Bearer {token}')
-    urllib.request.urlopen(req)
-except:
-    pass
+    req.add_header('Content-Type', 'application/json')
+    
+    resp = urllib.request.urlopen(req)
+    release = json.loads(resp.read())
+    print(f"Created: {release['html_url']}")
+
+upload_url = release['upload_url'].replace('{?name,label}', '')
 
 # Upload APK
 with open('/opt/data/vrkey/vrkey.apk', 'rb') as f:
