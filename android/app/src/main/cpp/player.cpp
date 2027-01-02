@@ -962,6 +962,15 @@ static void pumpInput(App *a, JNIEnv *env, XrTime t, XrTime fsPredicted) {
             a->panelAnchor.position.y += -hm.m[9] * k;
             a->panelAnchor.position.z += -hm.m[10] * k;
         }
+        // Single click: exit video if already playing and panel hidden
+        if (a->playing && !a->panelVisible) {
+            if (down && !a->wasDown && a->midStopVideo) {
+                LOGI("Single click: exit video");
+                env->CallVoidMethod(a->activity, a->midStopVideo);
+                a->wasDown = true;
+                return;
+            }
+        }
     } else if (a->grabbing) {
         a->grabbing = false;
         LOGI("panel released at (%.2f %.2f %.2f)", a->panelAnchor.position.x,
