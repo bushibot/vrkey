@@ -365,16 +365,20 @@ struct App {
     jmethodID midScroll = nullptr;
     jmethodID midBack = nullptr;
     jmethodID midDetected = nullptr;
+    jmethodID midAButton = nullptr;
+    jmethodID midStopVideo = nullptr;
 
     // controller
     XrActionSet actionSet = XR_NULL_HANDLE;
     XrAction aimAction = XR_NULL_HANDLE, selectAction = XR_NULL_HANDLE;
     XrAction stickAction = XR_NULL_HANDLE;
     XrAction backAction = XR_NULL_HANDLE;
+    XrAction aButtonAction = XR_NULL_ACTION;
     XrAction gripAction = XR_NULL_HANDLE;
     XrAction triggerAction = XR_NULL_HANDLE;
     bool wasBack = false;
     double lastBackTime = 0;
+    bool wasA = false;
     bool grabbing = false;
     XrVector3f grabPrev{};
     XrSpace aimSpace[2] = {XR_NULL_HANDLE, XR_NULL_HANDLE};
@@ -636,17 +640,26 @@ static bool initInput(App *a) {
     gci.countSubactionPaths = 2; gci.subactionPaths = a->handPath;
     XRC(xrCreateAction(a->actionSet, &gci, &a->gripAction), "create grab action");
 
+    XrActionCreateInfo aaci{XR_TYPE_ACTION_CREATE_INFO};
+    std::strcpy(aaci.actionName, "aplay");
+    std::strcpy(aaci.localizedActionName, "A play/pause");
+    aaci.actionType = XR_ACTION_TYPE_BOOLEAN_INPUT;
+    aaci.countSubactionPaths = 1; aaci.subactionPaths = &a->handPath[0];
+    XRC(xrCreateAction(a->actionSet, &aaci, &a->aButtonAction), "create A button action");
+
     // Suggest bindings for the PICO profile and the universal one. A boolean
     // action bound to a float input is legal: the runtime thresholds it.
-    struct { const char *profile, *aim, *click, *stick, *backL, *backR, *grip; } profiles[] = {
+    struct { const char *profile, *aim, *click, *stick, *backL, *backR, *grip, *aBtn; } profiles[] = {
         {"/interaction_profiles/bytedance/pico4_controller",
          "/input/aim/pose", "/input/trigger/value", "/input/thumbstick",
          "/user/hand/left/input/y/click", "/user/hand/right/input/b/click",
-         "/input/squeeze/value"},
+         "/input/squeeze/value",
+         "/user/hand/left/input/x/click"},
         {"/interaction_profiles/khr/simple_controller",
          "/input/aim/pose", "/input/select/click", nullptr,    // has no stick
          "/user/hand/left/input/menu/click", "/user/hand/right/input/menu/click",
-         nullptr},
+         nullptr,
+         "/input/a/click"},
     };
     for (auto &p : profiles) {
         XrPath profile;
@@ -666,6 +679,8 @@ static bool initInput(App *a) {
                 binds.push_back({a->backAction, path});
             if (p.grip && XR_SUCCEEDED(xrStringToPath(a->instance, (hand + p.grip).c_str(), &path)))
                 binds.push_back({a->gripAction, path});
+            if (h == 0 && p.aBtn && XR_SUCCEEDED(xrStringToPath(a->instance, p.aBtn, &path)))
+                binds.push_back({a->aButtonAction, path});
         }
         XrInteractionProfileSuggestedBinding sb{XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
         sb.interactionProfile = profile;
@@ -749,7 +764,7 @@ static bool rayToPanel(App *a, const XrPosef &pose, float *px, float *py) {
     return true;
 }
 
-static void pumpInput(App *a, JNIEnv *env, XrTime t) {
+static void pumpInput(App *a, JNIEnv *env, XrTime t, XrTime fsPredicted) {
     XrActiveActionSet active{a->actionSet, XR_NULL_PATH};
     XrActionsSyncInfo si{XR_TYPE_ACTIONS_SYNC_INFO};
     si.countActiveActionSets = 1; si.activeActionSets = &active;
@@ -869,20 +884,29 @@ static void pumpInput(App *a, JNIEnv *env, XrTime t) {
             st.isActive && st.currentState) backDown = true;
     }
     if (backDown && !a->wasBack && a->midBack) {
-        double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-        if (now - a->lastBackTime < 0.5) {
-            // Double press: dismiss panel
-            LOGI("back double-press: dismissing panel");
+        if (a->panelVisible) {
+            // Single B: close panel, don't consume further
             a->panelVisible = false;
-        } else {
-            // Single press: back one screen
-            LOGI("back pressed");
-            env->CallVoidMethod(a->activity, a->midBack);
-            a->panelVisible = true;          // back must always bring the menu with it
+            LOGI("back single-press: closing panel");
+            a->wasBack = true;
+            a->lastBackTime = fsPredicted / 1000000.0f;
+            return;
         }
-        a->lastBackTime = now;
+        float now = fsPredicted / 1000000.0f;
+        if (a->lastBackTime < 0 || now - a->lastBackTime < 0.5) {
+            // Double-press: open mid-bar
+            LOGI("back double-press: opening mid-bar");
+            env->CallVoidMethod(a->activity, a->midBack);
+            a->panelVisible = true;
+            a->lastBackTime = -1000.0;
+            a->wasBack = true;
+        } else {
+            a->lastBackTime = now;
+            LOGI("back first press: showing mid-bar, double-press again to open panel");
+            env->CallVoidMethod(a->activity, a->midBack);
+            a->wasBack = true;
+        }
     }
-    a->wasBack = backDown;
 
     float stickX = 0, stickY = 0;
     int stickActive = 0;
@@ -897,6 +921,22 @@ static void pumpInput(App *a, JNIEnv *env, XrTime t) {
         }
     }
 
+
+    // A button: pause/play during playback
+    bool aDown = false;
+    {
+        XrActionStateGetInfo gi{XR_TYPE_ACTION_STATE_GET_INFO};
+        gi.action = a->aButtonAction; gi.subactionPath = a->handPath[0];
+        XrActionStateBoolean st{XR_TYPE_ACTION_STATE_BOOLEAN};
+        if (XR_SUCCEEDED(xrGetActionStateBoolean(a->session, &gi, &st)) &&
+            st.isActive && st.currentState) aDown = true;
+    }
+    if (aDown && !a->wasA && a->midAButton && a->playing) {
+        LOGI("A button: pause/play toggle");
+        env->CallVoidMethod(a->activity, a->midAButton);
+    }
+    a->wasA = aDown;
+
     // grab the panel with the grip and carry it where you want it
     int grabHand = -1;
     for (int h = 0; h < 2; h++) {
@@ -904,6 +944,16 @@ static void pumpInput(App *a, JNIEnv *env, XrTime t) {
         gi.action = a->gripAction; gi.subactionPath = a->handPath[h];
         XrActionStateFloat st{XR_TYPE_ACTION_STATE_FLOAT};
         if (XR_SUCCEEDED(xrGetActionStateFloat(a->session, &gi, &st)) &&
+
+    // Single click: exit video if already playing and panel hidden
+    if (a->playing && !a->panelVisible) {
+        if (down && !a->wasDown && a->midStopVideo) {
+            LOGI("Single click: exit video");
+            env->CallVoidMethod(a->activity, a->midStopVideo);
+            a->wasDown = true;
+            return;
+        }
+    }
             st.isActive && st.currentState > 0.6f && a->rayValid[h]) { grabHand = h; break; }
     }
     if (grabHand >= 0 && a->anchored) {
@@ -1480,6 +1530,8 @@ Java_com_walkerpad_vrkey_MainActivity_nativeCreate(JNIEnv *env, jobject thiz,
     a->midScroll       = env->GetMethodID(cls, "onPanelStick", "(FFF)V");
     a->midBack         = env->GetMethodID(cls, "onVrBack", "()V");
     a->midDetected     = env->GetMethodID(cls, "onDetected", "(Ljava/lang/String;FFFFFZ)V");
+    a->midAButton      = env->GetMethodID(cls, "onAButton", "()V");
+    a->midStopVideo    = env->GetMethodID(cls, "stopPlayback", "()V");
     a->texMat = (jfloatArray)env->NewGlobalRef(env->NewFloatArray(16));
 
     const char *c = env->GetStringUTFChars(jcfg, nullptr);
@@ -1550,7 +1602,7 @@ Java_com_walkerpad_vrkey_MainActivity_nativeRun(JNIEnv *env, jobject thiz, jlong
         XrFrameBeginInfo fbi{XR_TYPE_FRAME_BEGIN_INFO};
         xrBeginFrame(a->session, &fbi);
 
-        pumpInput(a, env, fs.predictedDisplayTime);
+        pumpInput(a, env, fs.predictedDisplayTime, fs.predictedDisplayTime);
         if (a->midCursor)
             env->CallVoidMethod(a->activity, a->midCursor, a->cursorX, a->cursorY,
                                 (jboolean)a->cursorOn, (jfloat)a->dwellProgress);

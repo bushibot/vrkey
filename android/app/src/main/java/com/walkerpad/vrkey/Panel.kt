@@ -307,13 +307,13 @@ class Panel(private val host: Host, private val ctx: Context) {
      *  are mostly short names, and a full-width box round each one wastes the
      *  panel and reads as if something is missing from it. */
     private fun chipFlow(chips: List<View>, width: Int): View {
-        val wrap = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val wrap = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         var line: LinearLayout? = null
         var used = 0
         val cw = 250                       // one width for every folder tile
         chips.forEach { c ->
             if (line == null || used + cw + GAP > width) {
-                line = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                line = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL }
                 wrap.addView(line, LinearLayout.LayoutParams(width, CHIP_H).apply { topMargin = GAP })
                 used = 0
             }

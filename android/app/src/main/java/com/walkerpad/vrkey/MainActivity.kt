@@ -182,6 +182,17 @@ class MainActivity : Activity(), Panel.Host {
         runOnUiThread { p.stick(x, y, dt) }
     }
 
+    /** A button on the left controller: pause/play during video */
+    @Suppress("unused")
+    fun onAButton() {
+        val p = panel ?: return
+        runOnUiThread {
+            if (p.isPlaying()) {
+                p.togglePause()
+            }
+        }
+    }
+
     fun hidePanel() { if (native != 0L) nativeShowPanel(native, false) }
 
     fun recenter() { if (native != 0L) nativeRecenter(native) }
