@@ -29,7 +29,7 @@ git add android/ vrkey.apk
 git commit -m "vrkey: release $VERSION" || true
 git push origin master
 
-# Create GitHub release and upload APK
+# Create GitHub release and upload APK (handle existing)
 python3 << PYEOF
 import json
 import urllib.request
@@ -46,8 +46,20 @@ for it in items:
                 token = f['value']
                 break
 
-# Create release
-url = "https://api.github.com/repos/bushibot/vrkey/releases"
+# Check if release exists
+import urllib.error
+
+url = "https://api.github.com/repos/bushibot/vrkey/releases/tags/v$VERSION"
+req = urllib.request.Request(url)
+req.add_header('Authorization', f'Bearer {token}')
+
+try:
+    resp = urllib.request.urlopen(req)
+    release = json.loads(resp.read())
+    print(f"Release exists: {release['html_url']}")
+except urllib.error.HTTPError:
+    # Create release
+    url = "https://api.github.com/repos/bushibot/vrkey/releases"
 data = json.dumps({
     "tag_name": "v$VERSION",
     "name": "vrkey $VERSION",
@@ -63,13 +75,32 @@ release = json.loads(resp.read())
 upload_url = release['upload_url'].replace('{?name,label}', '')
 print(f"Release: {release['html_url']}")
 
+# Delete existing APK if present
+url = f"{upload_url}?name=vrkey.apk"
+req = urllib.request.Request(url)
+req.add_header('Authorization', f'Bearer {token}')
+
+try:
+    resp = urllib.request.urlopen(req)
+    asset = json.loads(resp.read())
+    asset_id = asset['id']
+    print(f"Deleting existing APK {asset_id}...")
+    
+    url = f"https://api.github.com/repos/bushibot/vrkey/releases/assets/{asset_id}"
+    req = urllib.request.Request(url, method='DELETE')
+    req.add_header('Authorization', f'Bearer {token}')
+    urllib.request.urlopen(req)
+except:
+    pass
+
 # Upload APK
 with open('/opt/data/vrkey/vrkey.apk', 'rb') as f:
     apk_data = f.read()
 
-req = urllib.request.Request(f"{upload_url}?name=vrkey.apk", data=apk_data, method='POST')
+req = urllib.request.Request(upload_url, data=apk_data, method='POST')
 req.add_header('Authorization', f'Bearer {token}')
 req.add_header('Content-Type', 'application/vnd.android.package-archive')
+req.add_header('Content-Length', str(len(apk_data)))
 
 resp = urllib.request.urlopen(req)
 asset = json.loads(resp.read())
