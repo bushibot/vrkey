@@ -1,0 +1,11 @@
+# ninja log v5
+6	159	1798838090594023206	CMakeFiles/native_app_glue.dir/sdk/android/ndk/27.3.13750724/sources/android/native_app_glue/android_native_app_glue.c.o	b09066e920c4b6da
+186	217	1798838090654026765	libnative_app_glue.a	ef8cdfa46bcd2357
+7	1370	1798838091800094724	CMakeFiles/vrkeyprobe.dir/probe.cpp.o	94e8ab8243dd2e5f
+1452	1522	1798838091947103441	/src/android/app/build/intermediates/cxx/Debug/2r276b22/obj/arm64-v8a/libvrkeyprobe.so	e7be0950044d38db
+8	2420	1798838092847156792	CMakeFiles/vrkeyplayer.dir/player.cpp.o	a7afc0ea1db97f0c
+2423	2463	1798838092904160171	/src/android/app/build/intermediates/cxx/Debug/2r276b22/obj/arm64-v8a/libvrkeyplayer.so	42ed73c45922dea7
+4	1266	1798843925215249353	CMakeFiles/vrkeyprobe.dir/probe.cpp.o	94e8ab8243dd2e5f
+1267	1580	1798843925535264920	/src/android/app/build/intermediates/cxx/Debug/2r276b22/obj/arm64-v8a/libvrkeyprobe.so	e7be0950044d38db
+4	1697	1798843925641270077	CMakeFiles/vrkeyplayer.dir/player.cpp.o	a7afc0ea1db97f0c
+1698	1725	1798843925682272071	/src/android/app/build/intermediates/cxx/Debug/2r276b22/obj/arm64-v8a/libvrkeyplayer.so	42ed73c45922dea7

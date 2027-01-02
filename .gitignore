@@ -1,3 +1,6 @@
 nginx.conf.bak
 __pycache__/
 web/version.json
+build/
+.gradle/
+*.apk
