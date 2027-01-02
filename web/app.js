@@ -1477,3 +1477,19 @@ fetch('/version.json', { cache: 'no-store' })
 
 if (localStorage.getItem('vrkey:pin')) pinShow(false);
 ls(''); probe();
+
+// Update button - checks for newer version and reloads
+$('btnUpdate').onclick = () => {
+  $('btnUpdate').textContent = 'Checking...';
+  fetch('/version.json', { cache: 'no-store' })
+    .then(r => r.json())
+    .then(v => {
+      const local = v.commit + (v.dirty ? '+' : '');
+      // Could check GitHub here, but for now just show version and reload
+      $('btnUpdate').textContent = 'v' + local;
+      setTimeout(() => location.reload(), 500);
+    })
+    .catch(() => {
+      $('btnUpdate').textContent = 'Update failed';
+    });
+};
