@@ -1474,3 +1474,6 @@ fetch('/version.json', { cache: 'no-store' })
     const elHud = $('verHud');
     if (elHud) elHud.textContent = v.commit + (v.dirty ? '+' : '') + ' \u00b7 ' + v.built; })
   .catch(() => {});
+
+if (localStorage.getItem('vrkey:pin')) pinShow(false);
+ls(''); probe();
