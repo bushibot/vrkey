@@ -1368,7 +1368,6 @@ $('btnSplit').onclick = () => {
   try { localStorage.setItem('vrkey:split', on ? '1' : '0'); } catch {}
 };
 // split view is the default: the sliders are useless if you cannot see the frame
-if (localStorage.getItem('vrkey:split') !== '0') {
   document.body.classList.add('split');
   $('btnSplit').textContent = 'Full frame';
 }
@@ -1471,8 +1470,7 @@ if ('serviceWorker' in navigator) {
 fetch('/version.json', { cache: 'no-store' })
   .then(r => r.json())
   .then(v => { const el = $('ver');
-    if (el) el.textContent = v.commit + (v.dirty ? '+' : '') + ' \u00b7 ' + v.built; })
+    if (el) el.textContent = v.commit + (v.dirty ? '+' : '') + ' \u00b7 ' + v.built;
+    const elHud = $('verHud');
+    if (elHud) elHud.textContent = v.commit + (v.dirty ? '+' : '') + ' \u00b7 ' + v.built; })
   .catch(() => {});
-
-if (localStorage.getItem('vrkey:pin')) pinShow(false);
-ls(''); probe();
