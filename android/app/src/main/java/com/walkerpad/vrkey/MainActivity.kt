@@ -187,8 +187,8 @@ class MainActivity : Activity(), Panel.Host {
     fun onAButton() {
         val p = panel ?: return
         runOnUiThread {
-            if (p.isPlaying()) {
-                p.togglePause()
+            if (this.position()[1] > 0) {
+                this.togglePause()
             }
         }
     }

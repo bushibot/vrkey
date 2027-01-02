@@ -17,8 +17,8 @@ android {
         applicationId = "com.walkerpad.vrkey"
         minSdk = 29          // PICO 4 is Android 10
         targetSdk = 32       // PICO OS 5 refuses to grant some permissions above this
-        versionCode = 1
-        versionName = "0.2-alpha"
+        versionCode = 2
+        versionName = "0.2.1"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
     }

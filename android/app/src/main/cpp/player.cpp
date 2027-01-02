@@ -373,7 +373,7 @@ struct App {
     XrAction aimAction = XR_NULL_HANDLE, selectAction = XR_NULL_HANDLE;
     XrAction stickAction = XR_NULL_HANDLE;
     XrAction backAction = XR_NULL_HANDLE;
-    XrAction aButtonAction = XR_NULL_ACTION;
+    XrAction aButtonAction = XR_NULL_HANDLE;
     XrAction gripAction = XR_NULL_HANDLE;
     XrAction triggerAction = XR_NULL_HANDLE;
     bool wasBack = false;
@@ -944,17 +944,7 @@ static void pumpInput(App *a, JNIEnv *env, XrTime t, XrTime fsPredicted) {
         gi.action = a->gripAction; gi.subactionPath = a->handPath[h];
         XrActionStateFloat st{XR_TYPE_ACTION_STATE_FLOAT};
         if (XR_SUCCEEDED(xrGetActionStateFloat(a->session, &gi, &st)) &&
-
-    // Single click: exit video if already playing and panel hidden
-    if (a->playing && !a->panelVisible) {
-        if (down && !a->wasDown && a->midStopVideo) {
-            LOGI("Single click: exit video");
-            env->CallVoidMethod(a->activity, a->midStopVideo);
-            a->wasDown = true;
-            return;
-        }
-    }
-            st.isActive && st.currentState > 0.6f && a->rayValid[h]) { grabHand = h; break; }
+                st.isActive && st.currentState > 0.6f && a->rayValid[h]) { grabHand = h; break; }
     }
     if (grabHand >= 0 && a->anchored) {
         const XrVector3f cp = a->rayPose[grabHand].position;
