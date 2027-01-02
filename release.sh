@@ -29,65 +29,33 @@ git add android/ vrkey.apk
 git commit -m "vrkey: release $VERSION" || true
 git push origin master
 
-# Create GitHub release and upload APK (handle existing)
-python3 << PYEOF
-import json
-import urllib.request
-import subprocess
-
-# Get GitHub token
-r = subprocess.run(['bw', 'list', 'items', '--search', 'github'], capture_output=True)
-items = json.loads(r.stdout)
-token = None
-for it in items:
-    if it.get('name') == 'GitHub - claude-admin gh CLI token (bushibot)':
-        for f in it.get('fields', []):
-            if f.get('name') == 'Token':
-                token = f['value']
-                break
+# Create GitHub release and upload APK using curl
+TOKEN=$(bw list items --search github | jq -r '.[] | select(.name == "GitHub - claude-admin gh CLI token (bushibot)") | .fields[] | select(.name == "Token") | .value')
 
 # Check if release exists
-import urllib.error
-
-url = "https://api.github.com/repos/bushibot/vrkey/releases/tags/v$VERSION"
-req = urllib.request.Request(url)
-req.add_header('Authorization', f'Bearer {token}')
-
-try:
-    resp = urllib.request.urlopen(req)
-    release = json.loads(resp.read())
-    print(f"Release exists: {release['html_url']}")
-except urllib.error.HTTPError:
+RELEASE_JSON=$(curl -s -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/bushibot/vrkey/releases/tags/v$VERSION")
+if echo "$RELEASE_JSON" | jq -e '.id' > /dev/null 2>&1; then
+    RELEASE_ID=$(echo "$RELEASE_JSON" | jq -r '.id')
+    echo "Release exists: https://github.com/bushibot/vrkey/releases/tag/v$VERSION"
+else
     # Create release
-    data = json.dumps({
-        "tag_name": "v$VERSION",
-        "name": "vrkey $VERSION",
-        "body": "Build with all fixes"
-    }).encode()
-    
-    req = urllib.request.Request(url, data=data, method='POST')
-    req.add_header('Authorization', f'Bearer {token}')
-    req.add_header('Content-Type', 'application/json')
-    
-    resp = urllib.request.urlopen(req)
-    release = json.loads(resp.read())
-    print(f"Created: {release['html_url']}")
+    RELEASE_JSON=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json"         -d '{"tag_name": "v'$VERSION'", "name": "vrkey '$VERSION'", "body": "Build with all fixes"}'         "https://api.github.com/repos/bushibot/vrkey/releases")
+    RELEASE_ID=$(echo "$RELEASE_JSON" | jq -r '.id')
+    echo "Created: https://github.com/bushibot/vrkey/releases/tag/v$VERSION"
+fi
 
-upload_url = release['upload_url'].replace('{?name,label}', '')
+# Delete existing APK if present
+ASSETS_JSON=$(curl -s -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/bushibot/vrkey/releases/$RELEASE_ID/assets")
+ASSET_ID=$(echo "$ASSETS_JSON" | jq -r '.[] | select(.name == "vrkey.apk") | .id')
+if [ "$ASSET_ID" != "null" ]; then
+    curl -s -X DELETE -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/bushibot/vrkey/releases/assets/$ASSET_ID" > /dev/null
+    echo "Deleted existing APK $ASSET_ID"
+fi
 
 # Upload APK
-with open('/opt/data/vrkey/vrkey.apk', 'rb') as f:
-    apk_data = f.read()
-
-req = urllib.request.Request(upload_url, data=apk_data, method='POST')
-req.add_header('Authorization', f'Bearer {token}')
-req.add_header('Content-Type', 'application/vnd.android.package-archive')
-req.add_header('Content-Length', str(len(apk_data)))
-
-resp = urllib.request.urlopen(req)
-asset = json.loads(resp.read())
-print(f"APK: {asset['browser_download_url']}")
-PYEOF
+UPLOAD_RESULT=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/vnd.android.package-archive"     --data-binary @/opt/data/vrkey/vrkey.apk     "https://uploads.github.com/repos/bushibot/vrkey/releases/$RELEASE_ID/assets?name=vrkey.apk")
+APK_URL=$(echo "$UPLOAD_RESULT" | jq -r '.browser_download_url')
+echo "APK: $APK_URL"
 
 echo "Done. Install on headset:"
 echo "  adb install -r /opt/data/vrkey/vrkey.apk"
