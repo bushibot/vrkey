@@ -1478,16 +1478,21 @@ fetch('/version.json', { cache: 'no-store' })
 if (localStorage.getItem('vrkey:pin')) pinShow(false);
 ls(''); probe();
 
-// Update button - checks for newer version and reloads
+
+// Update button - downloads and installs APK via ADB
 $('btnUpdate').onclick = () => {
-  $('btnUpdate').textContent = 'Checking...';
+  $('btnUpdate').textContent = 'Downloading...';
   fetch('/version.json', { cache: 'no-store' })
     .then(r => r.json())
     .then(v => {
       const local = v.commit + (v.dirty ? '+' : '');
-      // Could check GitHub here, but for now just show version and reload
-      $('btnUpdate').textContent = 'v' + local;
-      setTimeout(() => location.reload(), 500);
+      $('btnUpdate').textContent = 'v' + local + ' -> installing...';
+      return fetch('/adb-install', { method: 'POST' });
+    })
+    .then(r => r.json())
+    .then(data => {
+      $('btnUpdate').textContent = data.status === 'ok' ? 'Updated, reloading...' : 'Update failed';
+      if (data.status === 'ok') setTimeout(() => location.reload(), 1000);
     })
     .catch(() => {
       $('btnUpdate').textContent = 'Update failed';
